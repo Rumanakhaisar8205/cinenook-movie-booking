@@ -1,0 +1,31 @@
+# One command starts the Java app and PostgreSQL; no database installation.
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: cinenook
+      POSTGRES_USER: cinenook
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-cinenook_dev}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cinenook -d cinenook"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    environment:
+      SPRING_PROFILES_ACTIVE: postgres
+      DB_URL: jdbc:postgresql://db:5432/cinenook
+      DB_USER: cinenook
+      DB_PASSWORD: ${DB_PASSWORD:-cinenook_dev}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      DEMO_SEED: ${DEMO_SEED:-true}
+volumes:
+  postgres_data:

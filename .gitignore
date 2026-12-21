@@ -1,0 +1,16 @@
+target/
+data/
+dist/
+.env
+*.log
+.idea/
+.vscode/
+*.iml
+.DS_Store
+.env.*
+!.env.example
+*.pem
+*.key
+*.jks
+*.mv.db
+*.trace.db
