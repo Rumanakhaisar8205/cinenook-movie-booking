@@ -1,5 +1,9 @@
 # CineNook — Movie Booking System
 
+**[Live demo — open CineNook](https://cinenook-movie-booking.onrender.com/)** · [API health check](https://cinenook-movie-booking.onrender.com/api/health)
+
+Hosted on Render (Docker / Java 21) with a separate Neon PostgreSQL database. The free web service may take a few minutes to wake after inactivity. Sign up using a demo account to explore booking; payments are simulated.
+
 A complete Java movie-ticket booking project built for learning OOP, REST APIs,
 relational databases and full-stack development. The cinema, films and showtimes
 are fictional. Payments and refunds are simulated; no real money or card details.
