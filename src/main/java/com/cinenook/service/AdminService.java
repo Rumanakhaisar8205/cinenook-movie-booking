@@ -3,6 +3,7 @@ import com.cinenook.domain.*;
 import com.cinenook.repository.*;
 import com.cinenook.web.*;
 import org.springframework.stereotype.Service;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.*;
 import java.time.LocalDateTime;
@@ -11,9 +12,9 @@ import java.math.BigDecimal;
 @Service
 public class AdminService {
     private final MovieRepository movies;private final TheatreRepository theatres;private final ShowRepository shows;
-    private final SeatRepository seats;private final CatalogService catalog;
-    public AdminService(MovieRepository movies,TheatreRepository theatres,ShowRepository shows,SeatRepository seats,CatalogService catalog){
-        this.movies=movies;this.theatres=theatres;this.shows=shows;this.seats=seats;this.catalog=catalog;
+    private final JdbcTemplate jdbc;private final CatalogService catalog;
+    public AdminService(MovieRepository movies,TheatreRepository theatres,ShowRepository shows,JdbcTemplate jdbc,CatalogService catalog){
+        this.movies=movies;this.theatres=theatres;this.shows=shows;this.jdbc=jdbc;this.catalog=catalog;
     }
     @Transactional(readOnly=true)
     public List<Dto.MovieView> allMovies(){return movies.findAllByOrderByIdAsc().stream().map(Dto.MovieView::from).toList();}
@@ -43,13 +44,16 @@ public class AdminService {
     @Transactional
     public MovieShow createShow(Movie m,Theatre t,String screen,LocalDateTime time,BigDecimal price){
         MovieShow show=shows.save(new MovieShow(m,t,screen,time,price));
-        var list=new ArrayList<Seat>();
+        // IDENTITY inserts through JPA require a database round trip per seat.
+        // Batch the same 84 rows on the transaction-bound JDBC connection instead.
+        var list=new ArrayList<Object[]>();
         for(char row='A';row<='G';row++){
             for(int col=1;col<=12;col++){
                 var category=row>='F'?Seat.Category.PREMIUM:Seat.Category.STANDARD;
-                list.add(new Seat(show,""+row+col,category));
+                list.add(new Object[]{show.getId(),""+row+col,category.name(),Seat.Status.AVAILABLE.name()});
             }
         }
-        seats.saveAll(list);return show;
+        jdbc.batchUpdate("INSERT INTO seats (show_id, seat_number, category, status) VALUES (?, ?, ?, ?)",list);
+        return show;
     }
 }

@@ -14,15 +14,30 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import java.io.IOException;
 import java.util.List;
 
 @Configuration
 public class SecurityConfig {
     @Bean PasswordEncoder passwordEncoder(){return new BCryptPasswordEncoder();}
+    @Bean CorsConfigurationSource corsConfigurationSource(){
+        var cors=new CorsConfiguration();
+        // Only the public CineNook frontend may read cross-origin API responses.
+        cors.setAllowedOrigins(List.of("https://cinenook-live-demo.onrender.com"));
+        cors.setAllowedMethods(List.of("GET","POST","PUT","DELETE","OPTIONS"));
+        cors.setAllowedHeaders(List.of("Accept","Content-Type","Authorization"));
+        cors.setAllowCredentials(false);
+        cors.setMaxAge(3600L);
+        var source=new UrlBasedCorsConfigurationSource();
+        source.registerCorsConfiguration("/api/**",cors);
+        return source;
+    }
     @Bean SecurityFilterChain security(HttpSecurity http,TokenService tokens)throws Exception{
         // CSRF is disabled because no cookie authenticates API requests: explicit Bearer token only.
-        return http.csrf(csrf->csrf.disable()).sessionManagement(s->s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+        return http.cors(c->c.configurationSource(corsConfigurationSource())).csrf(csrf->csrf.disable()).sessionManagement(s->s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(a->a.requestMatchers("/","/index.html","/assets/**","/app.js","/styles.css","/favicon.ico","/error").permitAll()
                 .requestMatchers("/api/auth/register","/api/auth/login","/api/movies","/api/movies/*/shows","/api/shows/*/seats","/api/theatres","/api/health").permitAll()
                 .requestMatchers("/api/admin/**").hasRole("ADMIN").anyRequest().authenticated())

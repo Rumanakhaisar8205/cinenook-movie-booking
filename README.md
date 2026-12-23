@@ -1,8 +1,8 @@
 # CineNook — Movie Booking System
 
-**[Live demo — open CineNook](https://cinenook-movie-booking.onrender.com/)** · [API health check](https://cinenook-movie-booking.onrender.com/api/health)
+**[Live demo — open CineNook](https://cinenook-live-demo.onrender.com/)** · [API health check](https://cinenook-movie-booking.onrender.com/api/health)
 
-Hosted on Render (Docker / Java 21) with a separate Neon PostgreSQL database. The free web service may take a few minutes to wake after inactivity. Sign up using a demo account to explore booking; payments are simulated.
+The UI is served immediately by a free Render static site, and connects to the real Render Java 21/Spring Boot API and Neon PostgreSQL database. The free API may take a few minutes to wake after inactivity; the UI shows connection progress and retries readiness without replaying bookings. The original backend URL still serves the same UI. Sign up using a demo account to explore booking; payments are simulated.
 
 A complete Java movie-ticket booking project built for learning OOP, REST APIs,
 relational databases and full-stack development. The cinema, films and showtimes
@@ -220,5 +220,4 @@ For a free portfolio demo with the **real Java backend and persistent PostgreSQL
 see [DEPLOYMENT.md](docs/DEPLOYMENT.md). The supplied render.yaml configures the
 Docker web service on Render and expects a separate Neon database. Enter your
 database credentials and optional admin password in Render's secret environment
-variables, not in the public repository. The hosted URL must be verified after
-deployment; no live URL is included here.
+variables, not in the public repository. Use the live demo link above after deployment.

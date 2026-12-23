@@ -10,4 +10,4 @@ WORKDIR /app
 COPY --from=build --chown=app /build/target/cinenook-1.0.0.jar app.jar
 USER app
 EXPOSE 8080
-ENTRYPOINT ["java","-jar","app.jar"]
+ENTRYPOINT ["java","-XX:TieredStopAtLevel=1","-jar","app.jar"]

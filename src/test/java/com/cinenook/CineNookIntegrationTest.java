@@ -48,6 +48,22 @@ class CineNookIntegrationTest {
         mvc.perform(get("/api/shows/"+map.show().id()+"/seats")).andExpect(status().isOk()).andExpect(jsonPath("$.seats.length()").value(84));
     }
 
+    @Test void staticFrontendCorsIsRestricted() throws Exception {
+        mvc.perform(options("/api/bookings")
+            .header("Origin","https://cinenook-live-demo.onrender.com")
+            .header("Access-Control-Request-Method","POST")
+            .header("Access-Control-Request-Headers","authorization,content-type"))
+            .andExpect(status().isOk())
+            .andExpect(header().string("Access-Control-Allow-Origin","https://cinenook-live-demo.onrender.com"));
+        mvc.perform(get("/api/movies").header("Origin","https://cinenook-live-demo.onrender.com"))
+            .andExpect(status().isOk())
+            .andExpect(header().string("Access-Control-Allow-Origin","https://cinenook-live-demo.onrender.com"));
+        mvc.perform(options("/api/bookings")
+            .header("Origin","https://untrusted.example")
+            .header("Access-Control-Request-Method","POST"))
+            .andExpect(status().isForbidden());
+    }
+
     @Test void authPermissionsAndValidation()throws Exception{
         mvc.perform(get("/api/bookings")).andExpect(status().isUnauthorized());
         var u=user();

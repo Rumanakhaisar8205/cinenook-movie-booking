@@ -12,10 +12,59 @@ function toast(message,failure=false){
     const el=$('#toast');el.textContent=message;el.hidden=false;el.classList.toggle('failure',failure);clearTimeout(toast.timer);
     toast.timer=setTimeout(()=>el.hidden=true,4800);
 }
+// Keep same-origin local/legacy deployments; the static CDN frontend uses the real API.
+const API_BASE=location.origin==='https://cinenook-live-demo.onrender.com'
+    ?'https://cinenook-movie-booking.onrender.com':'';
+const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+let lastSuccess=0, warming=null;
+function connectionMessage(message){
+    const banner=$('#connection-status');banner.textContent=message;banner.hidden=!message;
+}
+async function timedFetch(path,options={},timeout=45000){
+    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeout);
+    try{return await fetch(API_BASE+'/api'+path,{...options,credentials:'omit',signal:controller.signal});}
+    finally{clearTimeout(timer);}
+}
+async function ensureBackend(force=false){
+    if(!force && Date.now()-lastSuccess<60000)return;
+    if(warming)return warming;
+    warming=(async()=>{
+        const started=Date.now(),deadline=started+240000;
+        do{
+            const seconds=Math.floor((Date.now()-started)/1000);
+            connectionMessage('Connecting to the live Java server…'+(seconds>10?' '+seconds+'s. Free hosting may take a few minutes to wake.':''));
+            try{
+                const res=await timedFetch('/health',{headers:{Accept:'application/json'},cache:'no-store'},20000);
+                const data=await res.json().catch(()=>null);
+                if(res.ok && data?.status==='UP'){lastSuccess=Date.now();connectionMessage('');return;}
+            }catch{/* The free host may temporarily fail before the app is ready. */}
+            if(Date.now()<deadline)await sleep(3000);
+        }while(Date.now()<deadline);
+        connectionMessage('');
+        throw new Error('The live server has not finished starting. Please select Explore to retry.');
+    })();
+    try{await warming;}finally{warming=null;}
+}
 async function api(url,options={}){
+    await ensureBackend();
+    const method=(options.method||'GET').toUpperCase();
     const headers={Accept:'application/json',...(options.body?{'Content-Type':'application/json'}:{}),...(state.token?{Authorization:'Bearer '+state.token}:{}),...options.headers};
-    const response=await fetch('/api'+url,{...options,headers,body:options.body?JSON.stringify(options.body):undefined});
-    const data=response.status===204?null:await response.json().catch(()=>null);
+    const request={...options,headers,body:options.body?JSON.stringify(options.body):undefined};
+    let response,data;
+    for(let attempt=0;attempt<2;attempt++){
+        try{
+            response=await timedFetch(url,request,60000);
+            data=response.status===204?null:await response.json().catch(()=>null);
+            if([502,503,504].includes(response.status)||(response.ok&&response.status!==204&&data===null))throw new Error('Server is waking up.');
+            lastSuccess=Date.now();
+            break;
+        }catch(e){
+            lastSuccess=0;
+            // Only retry safe reads. Never automatically replay a booking or other write.
+            if(method==='GET'&&attempt===0){await ensureBackend(true);continue;}
+            throw new Error(method==='GET'?'Unable to connect to the live server. Please retry.':'Connection interrupted. Check whether the action completed before trying again.');
+        }
+    }
     if(!response.ok){
         if(response.status===401 && !url.startsWith('/auth/login') && !url.startsWith('/auth/register')){
             state.token=null;state.user=null;sessionStorage.removeItem('cinenookToken');nav();
@@ -226,11 +275,8 @@ document.addEventListener('click',async e=>{
 });
 $('#payment-dialog').addEventListener('cancel',e=>{if(state.busy)e.preventDefault();});
 (async function init(){
-    // The HTTP port can open slightly before demo data has committed.
-    for(let attempt=0;attempt<15;attempt++){
-        try{await api('/health');break;}
-        catch(e){if(attempt===14){errorView(e);return;}await new Promise(resolve=>setTimeout(resolve,600));}
-    }
-    if(state.token){try{state.user=await api('/auth/me');}catch{state.token=null;sessionStorage.removeItem('cinenookToken');}}
+    loading();
+    try{await ensureBackend();}catch(e){errorView(e);return;}
+    if(state.token){try{state.user=await api('/auth/me');}catch(e){if(e.status===401){state.token=null;sessionStorage.removeItem('cinenookToken');}}}
     await home();
 })();
